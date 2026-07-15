@@ -1,0 +1,186 @@
+@import "tailwindcss";
+
+/* ════════════════════════════════════════════════
+   MENTORQUE — Global Design System
+   Black & White Minimalist Theme
+   ════════════════════════════════════════════════ */
+
+/* ── Font registration ─────────────────────────── */
+:root {
+  --font-sans: 'Geist', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+/* ── Reset ─────────────────────────────────────── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* ── Light mode tokens ─────────────────────────── */
+:root {
+  --bg:                   #f5f5f5;
+  --bg-surface:           #f5f5f5;
+  --bg-surface-low:       #eeeeee;
+  --bg-container:         #e8e8e8;
+  --bg-container-low:     #f0f0f0;
+  --bg-container-lowest:  #ffffff;
+  --border:               #d4d4d4;
+  --border-strong:        #737373;
+  --text:                 #0a0a0a;
+  --text-muted:           #525252;
+  --text-faint:           #a3a3a3;
+  --primary:              #000000;
+  --on-primary:           #ffffff;
+}
+
+/* ── Dark mode tokens ──────────────────────────── */
+.dark {
+  --bg:                   #000000;
+  --bg-surface:           #000000;
+  --bg-surface-low:       #0a0a0a;
+  --bg-container:         #121212;
+  --bg-container-low:     #0a0a0a;
+  --bg-container-lowest:  #000000;
+  --border:               #262626;
+  --border-strong:        #404040;
+  --text:                 #ffffff;
+  --text-muted:           #a1a1aa;
+  --text-faint:           #52525b;
+  --primary:              #ffffff;
+  --on-primary:           #000000;
+}
+
+/* ── Base styles ───────────────────────────────── */
+html {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  font-family: var(--font-sans);
+}
+
+#root {
+  width: 100%;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Material Symbols ──────────────────────────── */
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 20px;
+  display: inline-block;
+  line-height: 1;
+  text-transform: none;
+  letter-spacing: normal;
+  word-wrap: normal;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+  font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+}
+
+/* ── Typography utilities ──────────────────────── */
+.mono {
+  font-family: var(--font-mono) !important;
+}
+
+/* ── Scrollbar ─────────────────────────────────── */
+::-webkit-scrollbar { width: 3px; height: 3px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+/* ── Availability calendar ─────────────────────── */
+.calendar-grid {
+  display: grid;
+  grid-template-columns: 60px repeat(7, 1fr);
+}
+.calendar-cell-border {
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+/* ── Sidebar nav (CSS-only hover/active) ───────── */
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.1s ease, color 0.1s ease;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+.nav-item:hover {
+  background: var(--bg-container);
+  color: var(--text);
+}
+.nav-active {
+  background: var(--primary) !important;
+  color: var(--on-primary) !important;
+  font-weight: 600;
+}
+.nav-active:hover {
+  background: var(--primary) !important;
+  color: var(--on-primary) !important;
+}
+
+.sidebar-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  width: 100%;
+  font-size: 14px;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  transition: background 0.1s ease, color 0.1s ease;
+  text-align: left;
+}
+.sidebar-btn:hover {
+  background: var(--bg-container);
+  color: var(--text);
+}
+
+/* ── Transitions ───────────────────────────────── */
+.transition-fast { transition: all 0.1s ease; }
+.transition-std  { transition: all 0.2s ease; }
+
+/* ── Form element resets ───────────────────────── */
+input, textarea, select {
+  font-family: inherit;
+  color: var(--text);
+  background: transparent;
+}
+input:focus, textarea:focus, select:focus {
+  outline: none;
+}
+
+/* ── Modal overlay ─────────────────────────────── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(2px);
+}
+
+/* ── Prevent dark mode flash ───────────────────── */
+html.dark { color-scheme: dark; }
+html:not(.dark) { color-scheme: light; }
