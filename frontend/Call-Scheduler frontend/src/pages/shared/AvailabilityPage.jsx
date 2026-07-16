@@ -4,13 +4,13 @@ import { PAGE, MONO_LABEL } from '../../lib/styles';
 import TZSelector from '../../components/TZSelector';
 import { getStoredTZ, utcHourToLabel } from '../../lib/timezone';
 
-const DAYS  = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // Show 9am–9pm (useful working hours, not overwhelming 24 slots)
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 
 /* ── Date helpers ────────────────────────────────── */
 function getWeekStart(date = new Date()) {
-  const d   = new Date(date);
+  const d = new Date(date);
   const day = d.getUTCDay();
   const diff = day === 0 ? -6 : 1 - day;
   d.setUTCDate(d.getUTCDate() + diff);
@@ -40,17 +40,40 @@ function parseAvailability(data) {
   return set;
 }
 
+/* ── Parse meetings into scheduled slots ── */
+function parseMeetings(meetings, weekStartISO) {
+  const set = new Set();
+  const wStart = new Date(weekStartISO + 'T00:00:00Z');
+  meetings.forEach(m => {
+    const start = new Date(m.startTime);
+    const end = new Date(m.endTime);
+    const diffTime = start.getTime() - wStart.getTime();
+    const dayIdx = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+    if (dayIdx >= 0 && dayIdx <= 6) {
+      // For meetings that span multiple hours, mark all of them
+      const startHour = start.getUTCHours();
+      const endHour = end.getUTCHours();
+      const durationHours = endHour > startHour ? endHour - startHour : 1;
+      for (let i = 0; i < durationHours; i++) {
+        set.add(`${dayIdx}-${startHour + i}`);
+      }
+    }
+  });
+  return set;
+}
+
 export default function AvailabilityPage() {
   const [weekOffset, setWeekOffset] = useState(0);
-  const [slots,      setSlots]      = useState(new Set());
+  const [slots, setSlots] = useState(new Set());
+  const [scheduled, setScheduled] = useState(new Set());
   const [isTemplate, setIsTemplate] = useState(false);
-  const [loading,    setLoading]    = useState(true);
-  const [saving,     setSaving]     = useState(false);
-  const [status,     setStatus]     = useState('');
-  const [tz,         setTz]         = useState(getStoredTZ);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState('');
+  const [tz, setTz] = useState(getStoredTZ);
 
   const isMouseDown = useRef(false);
-  const dragMode    = useRef(null); // 'add' | 'remove'
+  const dragMode = useRef(null); // 'add' | 'remove'
 
   const weekStart = getWeekStart(addDays(new Date(), weekOffset * 7));
   const weekLabel = `${fmt(weekStart)} — ${fmt(addDays(weekStart, 6))}`;
@@ -60,14 +83,17 @@ export default function AvailabilityPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      // Backend: GET /api/availability/weekly?weekStart=YYYY-MM-DD
-      // resolveOwner uses req.userId + req.userRole to determine USER vs MENTOR
-      const { data } = await api.get('/availability/weekly', {
-        params: { weekStart: weekStartISO },
-      });
-      setSlots(parseAvailability(data));
-      // If there's an existing template, indicate that
-      setIsTemplate(data.hasTemplate ?? false);
+      const wStartObj = new Date(weekStartISO + 'T00:00:00Z');
+      const wEndObj = addDays(wStartObj, 7);
+
+      const [availRes, meetRes] = await Promise.all([
+        api.get('/availability/weekly', { params: { weekStart: weekStartISO } }),
+        api.get('/meetings', { params: { from: wStartObj.toISOString(), to: wEndObj.toISOString() } })
+      ]);
+
+      setSlots(parseAvailability(availRes.data));
+      setScheduled(parseMeetings(meetRes.data, weekStartISO));
+      setIsTemplate(availRes.data.hasTemplate ?? false);
     } catch (e) {
       console.error('[AvailabilityPage] load error:', e);
       setStatus('Failed to load availability');
@@ -81,7 +107,7 @@ export default function AvailabilityPage() {
   /* ── Drag-to-select ── */
   const toggleSlot = (dayIdx, hour) => {
     setSlots(prev => {
-      const key  = `${dayIdx}-${hour}`;
+      const key = `${dayIdx}-${hour}`;
       const next = new Set(prev);
       if (next.has(key)) next.delete(key); else next.add(key);
       return next;
@@ -256,7 +282,7 @@ export default function AvailabilityPage() {
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', textTransform: 'uppercase', color: 'var(--text-faint)' }}>{tz}</span>
               </div>
               {DAYS.map((day, i) => {
-                const date    = addDays(weekStart, i);
+                const date = addDays(weekStart, i);
                 const hasSlot = [...slots].some(k => k.startsWith(`${i}-`));
                 return (
                   <div key={day} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '8px 4px', borderRight: '1px solid var(--border)' }}>
@@ -281,22 +307,36 @@ export default function AvailabilityPage() {
                 </div>
                 {/* Day cells */}
                 {DAYS.map((_, dayIdx) => {
-                  const key      = `${dayIdx}-${h}`;
+                  const key = `${dayIdx}-${h}`;
+                  const isScheduled = scheduled.has(key);
                   const selected = slots.has(key);
+
+                  let bgColor = h >= 9 && h < 17 ? 'transparent' : 'var(--bg-container-low)';
+                  if (isScheduled) bgColor = '#2563eb';
+                  else if (selected) bgColor = 'var(--primary)';
+
                   return (
                     <div
                       key={dayIdx}
                       style={{
                         height: '36px',
-                        cursor: 'pointer',
+                        cursor: isScheduled ? 'not-allowed' : 'pointer',
                         borderRight: '1px solid var(--border)',
-                        background: selected ? 'var(--primary)' : h >= 9 && h < 17 ? 'transparent' : 'var(--bg-container-low)',
+                        background: bgColor,
                         transition: 'background 0.04s',
-                        opacity: h < 9 || h >= 21 ? 0.5 : 1,
+                        opacity: (isScheduled || selected) ? 1 : (h < 9 || h >= 21 ? 0.5 : 1),
+                        position: 'relative',
                       }}
-                      onMouseDown={() => handleMouseDown(dayIdx, h)}
-                      onMouseEnter={() => handleMouseEnter(dayIdx, h)}
-                    />
+                      onMouseDown={() => !isScheduled && handleMouseDown(dayIdx, h)}
+                      onMouseEnter={() => !isScheduled && handleMouseEnter(dayIdx, h)}
+                      title={isScheduled ? 'Scheduled Session' : undefined}
+                    >
+                      {isScheduled && (
+                        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <span className="material-symbols-outlined" style={{ fontSize: '14px', color: '#fff' }}>event</span>
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -314,6 +354,7 @@ export default function AvailabilityPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
           {[
             { color: 'var(--primary)', label: `Available slots (${tz})` },
+            { color: '#2563eb', label: 'Scheduled Session' },
             { color: 'transparent', label: 'Not available', border: true },
           ].map(({ color, label, border }) => (
             <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
