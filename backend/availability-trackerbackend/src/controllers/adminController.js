@@ -307,7 +307,7 @@ export async function getJointAvailability(req, res, next) {
     if (!userRow || userRow.role !== "USER") return res.status(404).json({ error: "User not found" });
     if (!mentorRow || mentorRow.role !== "MENTOR") return res.status(404).json({ error: "Mentor not found" });
 
-    const userOwner   = { userId, mentorId: null, role: "USER" };
+    const userOwner = { userId, mentorId: null, role: "USER" };
     const mentorOwner = { userId: null, mentorId, role: "MENTOR" };
 
     const [userAvail, mentorAvail] = await Promise.all([
@@ -316,7 +316,7 @@ export async function getJointAvailability(req, res, next) {
     ]);
 
     // Build a Set of available slot keys for each
-    const HOURS = [9, 10, 11, 12, 13, 14, 15, 16]; // 9am-5pm (last slot 4pm-5pm)
+    const HOURS = Array.from({ length: 24 }, (_, i) => i); // 24 hours (0-23)
 
     function buildSlotSet(avail) {
       const set = new Set();
@@ -331,18 +331,18 @@ export async function getJointAvailability(req, res, next) {
       return set;
     }
 
-    const userSlots   = buildSlotSet(userAvail);
+    const userSlots = buildSlotSet(userAvail);
     const mentorSlots = buildSlotSet(mentorAvail);
 
     // Build 7-day × 8-hour grid
     const dates = userAvail.dates; // ['YYYY-MM-DD', ...] Mon-Sun
-    const grid  = [];
+    const grid = [];
 
     for (let day = 0; day < 7; day++) {
       const dateStr = dates[day];
       for (const hour of HOURS) {
-        const key        = `${dateStr}|${hour}`;
-        const userFree   = userSlots.has(key);
+        const key = `${dateStr}|${hour}`;
+        const userFree = userSlots.has(key);
         const mentorFree = mentorSlots.has(key);
         grid.push({
           day,
@@ -358,7 +358,7 @@ export async function getJointAvailability(req, res, next) {
     res.json({
       weekStart: userAvail.weekStart,
       dates,
-      userName:   userRow.name,
+      userName: userRow.name,
       mentorName: mentorRow.name,
       grid,
     });
@@ -397,9 +397,6 @@ export async function recommendMentors(req, res, next) {
   }
 }
 
-// ─────────────────────────────────────────────
-// Meeting / Booking (Admin books for a user)
-// ─────────────────────────────────────────────
 
 const VALID_CALL_TYPES = ["RESUME_REVAMP", "JOB_MARKET_GUIDANCE", "MOCK_INTERVIEW"];
 
@@ -556,9 +553,9 @@ export async function getAnalytics(req, res, next) {
 
     const topMentorUsers = mentorEmails.length
       ? await prisma.user.findMany({
-          where: { email: { in: mentorEmails }, role: "MENTOR" },
-          select: { name: true, email: true },
-        })
+        where: { email: { in: mentorEmails }, role: "MENTOR" },
+        select: { name: true, email: true },
+      })
       : [];
 
     const topMentors = topMentorUsers.map((u) => ({
